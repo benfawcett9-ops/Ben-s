@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Symptom Log">
+  <link rel="manifest" href="manifest.json">
+  <title>Symptom Log</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f5f5f7;
+      color: #1c1c1e;
+      padding: 16px;
+      padding-bottom: 40px;
+      max-width: 480px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    #date-display {
+      font-size: 14px;
+      color: #636366;
+      margin-bottom: 20px;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+
+    .card label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: #636366;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 10px;
+    }
+
+    /* Score button grids */
+    .score-grid {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      gap: 4px;
+    }
+
+    .score-btn {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 0;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s, box-shadow 0.1s;
+      color: #fff;
+    }
+
+    .score-btn:active { transform: scale(0.93); }
+
+    /* Colour scale matching the spreadsheet */
+    .s1   { background: #4caf50; }
+    .s1-5 { background: #8bc34a; }
+    .s2   { background: #cddc39; color: #333; }
+    .s2-5 { background: #ffeb3b; color: #333; }
+    .s3   { background: #ffc107; color: #333; }
+    .s3-5 { background: #ff9800; }
+    .s4   { background: #ff5722; }
+    .s4-5 { background: #f44336; }
+    .s5   { background: #b71c1c; }
+
+    .score-btn.selected {
+      box-shadow: 0 0 0 3px #1c1c1e;
+      transform: scale(1.08);
+      z-index: 1;
+      position: relative;
+    }
+
+    /* Toggle (Vasc) */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .toggle {
+      position: relative;
+      width: 51px;
+      height: 31px;
+      flex-shrink: 0;
+    }
+
+    .toggle input { opacity: 0; width: 0; height: 0; }
+
+    .toggle-track {
+      position: absolute;
+      inset: 0;
+      background: #e5e5ea;
+      border-radius: 34px;
+      transition: background 0.2s;
+    }
+
+    .toggle input:checked + .toggle-track { background: #34c759; }
+
+    .toggle-thumb {
+      position: absolute;
+      height: 27px;
+      width: 27px;
+      left: 2px;
+      top: 2px;
+      background: #fff;
+      border-radius: 50%;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+      transition: transform 0.2s;
+    }
+
+    .toggle input:checked ~ .toggle-thumb { transform: translateX(20px); }
+
+    .toggle-label-text { font-size: 15px; color: #1c1c1e; }
+
+    /* Text / number inputs */
+    .field-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .field-row:last-child { margin-bottom: 0; }
+
+    .field-row label {
+      flex: 0 0 80px;
+      font-size: 14px;
+      font-weight: 500;
+      color: #1c1c1e;
+      text-transform: none;
+      letter-spacing: 0;
+      margin-bottom: 0;
+    }
+
+    .field-row input,
+    .field-row textarea {
+      flex: 1;
+      border: 1.5px solid #e5e5ea;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 15px;
+      background: #f5f5f7;
+      color: #1c1c1e;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+
+    .field-row input:focus,
+    .field-row textarea:focus {
+      outline: none;
+      border-color: #007aff;
+      background: #fff;
+    }
+
+    .bp-inputs { display: flex; gap: 6px; flex: 1; align-items: center; }
+    .bp-inputs input { flex: 1; text-align: center; }
+    .bp-sep { font-size: 18px; color: #636366; font-weight: 300; }
+
+    textarea {
+      resize: none;
+      height: 72px;
+      width: 100%;
+      border: 1.5px solid #e5e5ea;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 15px;
+      background: #f5f5f7;
+      color: #1c1c1e;
+      font-family: inherit;
+    }
+
+    textarea:focus {
+      outline: none;
+      border-color: #007aff;
+      background: #fff;
+    }
+
+    /* Date input */
+    #date-input {
+      border: 1.5px solid #e5e5ea;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 15px;
+      background: #f5f5f7;
+      color: #1c1c1e;
+      width: 100%;
+    }
+
+    /* Submit */
+    #submit-btn {
+      width: 100%;
+      padding: 16px;
+      background: #007aff;
+      color: #fff;
+      font-size: 17px;
+      font-weight: 600;
+      border: none;
+      border-radius: 14px;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: background 0.15s;
+    }
+
+    #submit-btn:active { background: #005ecb; }
+    #submit-btn:disabled { background: #a0c4ff; cursor: default; }
+
+    #status {
+      margin-top: 12px;
+      text-align: center;
+      font-size: 15px;
+      font-weight: 500;
+      min-height: 22px;
+    }
+
+    .status-ok { color: #34c759; }
+    .status-err { color: #ff3b30; }
+
+    /* Setup banner */
+    #setup-banner {
+      background: #fff3cd;
+      border: 1.5px solid #ffc107;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 13px;
+      line-height: 1.5;
+      margin-bottom: 16px;
+    }
+
+    #setup-banner a { color: #007aff; }
+    #setup-banner strong { display: block; margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+
+  <h1>Symptom Log</h1>
+  <div id="date-display"></div>
+
+  <!-- Setup banner — hidden once URL is configured -->
+  <div id="setup-banner">
+    <strong>One-time setup required</strong>
+    Open <code>index.html</code> and paste your Google Apps Script URL into the <code>APPS_SCRIPT_URL</code> variable at the top of the &lt;script&gt; block, then save and reload.
+  </div>
+
+  <!-- Date -->
+  <div class="card">
+    <label>Date</label>
+    <input type="date" id="date-input">
+  </div>
+
+  <!-- Symptom scores -->
+  <div class="card">
+    <label>Stiffness</label>
+    <div class="score-grid" id="stiff-grid"></div>
+  </div>
+
+  <div class="card">
+    <label>Skin Activity</label>
+    <div class="score-grid" id="skin-grid"></div>
+  </div>
+
+  <div class="card">
+    <label>Fatigue</label>
+    <div class="score-grid" id="fat-grid"></div>
+  </div>
+
+  <!-- Vasc toggle -->
+  <div class="card">
+    <label>Vascular</label>
+    <div class="toggle-row">
+      <label class="toggle">
+        <input type="checkbox" id="vasc-toggle">
+        <div class="toggle-track"></div>
+        <div class="toggle-thumb"></div>
+      </label>
+      <span class="toggle-label-text" id="vasc-label">No</span>
+    </div>
+  </div>
+
+  <!-- Measurements -->
+  <div class="card">
+    <div class="field-row">
+      <label>Blood pressure</label>
+      <div class="bp-inputs">
+        <input type="number" id="bp-sys" placeholder="120" min="60" max="250">
+        <span class="bp-sep">/</span>
+        <input type="number" id="bp-dia" placeholder="80" min="40" max="150">
+      </div>
+    </div>
+    <div class="field-row">
+      <label>SpO2 (%)</label>
+      <input type="number" id="spo2" placeholder="97" min="80" max="100" step="0.1">
+    </div>
+    <div class="field-row">
+      <label>Steps</label>
+      <input type="number" id="steps" placeholder="0" min="0">
+    </div>
+  </div>
+
+  <!-- Medication -->
+  <div class="card">
+    <div class="field-row">
+      <label>Medication</label>
+      <input type="text" id="med" placeholder="e.g. Doxy, Off doxy, Y">
+    </div>
+  </div>
+
+  <!-- Notes -->
+  <div class="card">
+    <label>Notes</label>
+    <textarea id="notes" placeholder="Optional notes…"></textarea>
+  </div>
+
+  <button id="submit-btn">Log entry</button>
+  <div id="status"></div>
+
+  <script>
+    // ─────────────────────────────────────────────
+    // CONFIGURATION — paste your Apps Script URL here
+    const APPS_SCRIPT_URL = '';
+    // ─────────────────────────────────────────────
+
+    const SCORES = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
+    const SCORE_CLASSES = ['s1','s1-5','s2','s2-5','s3','s3-5','s4','s4-5','s5'];
+    const selections = { stiff: null, skin: null, fat: null };
+
+    // Hide setup banner if URL configured
+    if (APPS_SCRIPT_URL) {
+      document.getElementById('setup-banner').style.display = 'none';
+    }
+
+    // Set today's date
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(today.getDate()).padStart(2, '0');
+    document.getElementById('date-input').value = `${yyyy}-${mm}-${dd}`;
+    document.getElementById('date-display').textContent =
+      today.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+    // Build score grids
+    function buildGrid(containerId, key) {
+      const grid = document.getElementById(containerId);
+      SCORES.forEach((score, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `score-btn ${SCORE_CLASSES[i]}`;
+        btn.textContent = score % 1 === 0 ? score : score.toFixed(1);
+        btn.dataset.value = score;
+        btn.addEventListener('click', () => {
+          grid.querySelectorAll('.score-btn').forEach(b => b.classList.remove('selected'));
+          btn.classList.add('selected');
+          selections[key] = score;
+        });
+        grid.appendChild(btn);
+      });
+    }
+
+    buildGrid('stiff-grid', 'stiff');
+    buildGrid('skin-grid', 'skin');
+    buildGrid('fat-grid', 'fat');
+
+    // Vasc toggle label
+    const vascToggle = document.getElementById('vasc-toggle');
+    vascToggle.addEventListener('change', () => {
+      document.getElementById('vasc-label').textContent = vascToggle.checked ? 'Yes' : 'No';
+    });
+
+    // Submit
+    document.getElementById('submit-btn').addEventListener('click', async () => {
+      const btn = document.getElementById('submit-btn');
+      const statusEl = document.getElementById('status');
+
+      if (!APPS_SCRIPT_URL) {
+        statusEl.className = 'status-err';
+        statusEl.textContent = 'Apps Script URL not configured yet — see setup instructions above.';
+        return;
+      }
+
+      const dateVal = document.getElementById('date-input').value;
+      if (!dateVal) {
+        statusEl.className = 'status-err';
+        statusEl.textContent = 'Please set a date.';
+        return;
+      }
+
+      // Format date as DD/MM/YYYY to match existing sheet format
+      const [y, mo, d] = dateVal.split('-');
+      const formattedDate = `${d}/${mo}/${y}`;
+
+      const bpSys = document.getElementById('bp-sys').value;
+      const bpDia = document.getElementById('bp-dia').value;
+      const bp = bpSys && bpDia ? `${bpSys}/${bpDia}` : (bpSys || bpDia || '');
+
+      const payload = {
+        date:      formattedDate,
+        stiff:     selections.stiff ?? '',
+        skin:      selections.skin ?? '',
+        fat:       selections.fat ?? '',
+        vasc:      vascToggle.checked ? 'Y' : '',
+        steps:     document.getElementById('steps').value || '',
+        spo2:      document.getElementById('spo2').value || '',
+        bp:        bp,
+        med:       document.getElementById('med').value.trim(),
+        notes:     document.getElementById('notes').value.trim(),
+      };
+
+      btn.disabled = true;
+      btn.textContent = 'Saving…';
+      statusEl.textContent = '';
+      statusEl.className = '';
+
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        // no-cors means we can't read the response, but if no error thrown it worked
+        statusEl.className = 'status-ok';
+        statusEl.textContent = 'Logged successfully!';
+        // Light reset of scores
+        setTimeout(() => { statusEl.textContent = ''; }, 4000);
+      } catch (err) {
+        statusEl.className = 'status-err';
+        statusEl.textContent = 'Failed to save — check your connection and URL.';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Log entry';
+      }
+    });
+  </script>
+</body>
+</html>
